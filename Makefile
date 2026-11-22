@@ -57,6 +57,10 @@ fclean: clean
 #? clean lib
 prune: fclean $(LLIB_fclean)
 
+format:
+	clang-format -i $(SRC)
+
+
 #
 #===#
 #===#===#

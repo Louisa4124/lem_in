@@ -1,8 +1,40 @@
 [
   {
+    "file": "src/bfs.c",
+    "arguments": [
+      "/usr/sbin/gcc",
+      "-Wall",
+      "-Wextra",
+      "-Iinclude",
+      "-Ilibft",
+      "-c",
+      "src/bfs.c",
+      "-o",
+      ".obj/bfs.o"
+    ],
+    "directory": "/home/reina/Projects/lemin",
+    "output": ".obj/bfs.o"
+  },
+  {
+    "file": "src/graph.c",
+    "arguments": [
+      "/usr/sbin/gcc",
+      "-Wall",
+      "-Wextra",
+      "-Iinclude",
+      "-Ilibft",
+      "-c",
+      "src/graph.c",
+      "-o",
+      ".obj/graph.o"
+    ],
+    "directory": "/home/reina/Projects/lemin",
+    "output": ".obj/graph.o"
+  },
+  {
     "file": "src/main.c",
     "arguments": [
-      "/usr/bin/gcc",
+      "/usr/sbin/gcc",
       "-Wall",
       "-Wextra",
       "-Iinclude",
@@ -12,13 +44,13 @@
       "-o",
       ".obj/main.o"
     ],
-    "directory": "/home/reina/Projects/lem_in",
+    "directory": "/home/reina/Projects/lemin",
     "output": ".obj/main.o"
   },
   {
     "file": "src/parsing.c",
     "arguments": [
-      "/usr/bin/gcc",
+      "/usr/sbin/gcc",
       "-Wall",
       "-Wextra",
       "-Iinclude",
@@ -28,7 +60,39 @@
       "-o",
       ".obj/parsing.o"
     ],
-    "directory": "/home/reina/Projects/lem_in",
+    "directory": "/home/reina/Projects/lemin",
     "output": ".obj/parsing.o"
+  },
+  {
+    "file": "src/queue.c",
+    "arguments": [
+      "/usr/sbin/gcc",
+      "-Wall",
+      "-Wextra",
+      "-Iinclude",
+      "-Ilibft",
+      "-c",
+      "src/queue.c",
+      "-o",
+      ".obj/queue.o"
+    ],
+    "directory": "/home/reina/Projects/lemin",
+    "output": ".obj/queue.o"
+  },
+  {
+    "file": "src/solver.c",
+    "arguments": [
+      "/usr/sbin/gcc",
+      "-Wall",
+      "-Wextra",
+      "-Iinclude",
+      "-Ilibft",
+      "-c",
+      "src/solver.c",
+      "-o",
+      ".obj/solver.o"
+    ],
+    "directory": "/home/reina/Projects/lemin",
+    "output": ".obj/solver.o"
   }
 ]

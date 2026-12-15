@@ -1,223 +1,213 @@
-#include <string.h>
 #include "queue.h"
-#include "libft.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 /*
-* Initialize a queue. Must be called before any operation.
-* If QUEUE_REALLOC is defined, allocate QUEUE_CAP items.
-*
-* @return false is memory allocation failed
-*/
+ * Initialize a queue. Must be called before any operation.
+ * If QUEUE_REALLOC is defined, allocate QUEUE_CAP items.
+ *
+ * @return false is memory allocation failed
+ */
 bool Qinit(queue* q)
 {
-  q->front = 0;
-  q->size = 0;
-  q->cap = QUEUE_CAP;
+    q->front = 0;
+    q->size  = 0;
+    q->cap   = QUEUE_CAP;
 #ifdef QUEUE_REALLOC
-  q->items = malloc(sizeof(int) * QUEUE_CAP);
-  if (!q->items) return false;
+    q->items = malloc(sizeof(int) * QUEUE_CAP);
+    if (!q->items) return false;
 #endif
-  return true;
+    return true;
 }
 
 /*
-* Free the memory used by a queue.
-* If QUEUE_REALLOC is NOT defined, do nothing.
-*/
-void  Qfree(queue* q)
+ * Free the memory used by a queue.
+ * If QUEUE_REALLOC is NOT defined, do nothing.
+ */
+void Qfree(queue* q)
 {
 #ifdef QUEUE_REALLOC
-  if (!q->items) free(q->items);
+    if (!q->items) free(q->items);
 #else
-  (void)q;
+    (void) q;
 #endif
 }
 
 /*
-* Return true is queue is empty.
-*/
-bool  Qempty(queue* q)
-{
-  return (q->size == 0);
-};
+ * Return true is queue is empty.
+ */
+bool Qempty(queue* q) { return (q->size == 0); };
 
 /*
-* Return true is queue is full.
-*/
-bool  Qfull(queue* q)
-{
-  return (q->size == q->cap);
-};
+ * Return true is queue is full.
+ */
+bool Qfull(queue* q) { return (q->size == q->cap); };
 
 /*
-* @return number of element in queue.
-*/
-int Qsize(queue* q)
-{
-  return q->size;
-}
+ * @return number of element in queue.
+ */
+int Qsize(queue* q) { return q->size; }
 
 /*
-* Enqueue a value: add it to the queue's front.
-* If QUEUE_REALLOC is defined, pushing a value into a full
-* queue will resize the queue to growth.
-*
-* @return false if the memory allocation failed (QUEUE_REALLOC)
-* @return false if the queue is full
-*/
-bool  Qpush(queue* q, int v)
+ * Enqueue a value: add it to the queue's front.
+ * If QUEUE_REALLOC is defined, pushing a value into a full
+ * queue will resize the queue to growth.
+ *
+ * @return false if the memory allocation failed (QUEUE_REALLOC)
+ * @return false if the queue is full
+ */
+bool Qpush(queue* q, int v)
 {
-  int rear;
+    int rear;
 
-  if (Qfull(q))
-  {
+    if (Qfull(q))
+    {
 #ifdef QUEUE_REALLOC
-    int*  p;
-    int   cap;
+        int* p;
+        int  cap;
 
-    // realloc memory
-    cap = q->cap * 2;
-    p = realloc(q->items, cap * sizeof(int));
-    if (!p) return false;
+        // realloc memory
+        cap = q->cap * 2;
+        p   = realloc(q->items, cap * sizeof(int));
+        if (!p) return false;
 
-    // shift data
-    int rest = q->cap - q->front;
-    memmove(p + (cap - rest), p + q->front, rest * sizeof(int));
-    // ft_bzero(p + q->front, rest * sizeof(int));
+        // shift data
+        int rest = q->cap - q->front;
+        memmove(p + (cap - rest), p + q->front, rest * sizeof(int));
+        // ft_bzero(p + q->front, rest * sizeof(int));
 
-    q->items = p;
-    q->cap = cap;
-    q->front = cap - rest;
+        q->items = p;
+        q->cap   = cap;
+        q->front = cap - rest;
 #else
-  return false;
+        return false;
 #endif
-  }
+    }
 
-  rear = (q->front + q->size) % q->cap;
-  q->items[rear] = v;
-  q->size++;
+    rear           = (q->front + q->size) % q->cap;
+    q->items[rear] = v;
+    q->size++;
 
-  return true;
-};
-
-
-/*
-* Dequeue a value: pop a value from the rear.
-* If the queue is empty, return -1.
-*
-* @return value or -1
-*/
-int   Qpop(queue* q)
-{
-  int value;
-
-  if (Qempty(q)) { return -1; }
-
-  value = q->items[q->front];
-  q->front = (q->front + 1) % q->cap;
-  q->size--;
-  return value;
+    return true;
 };
 
 /*
-* Return the rear value, but do not remove it from the queue.
-* If the queue is empty, return -1.
-*
-* @return value or -1
-*/
-int   Qpeek(queue* q)
+ * Dequeue a value: pop a value from the rear.
+ * If the queue is empty, return -1.
+ *
+ * @return value or -1
+ */
+int Qpop(queue* q)
 {
-  if (Qempty(q)) { return -1; }
+    int value;
 
-  return q->items[q->front];
+    if (Qempty(q)) { return -1; }
+
+    value    = q->items[q->front];
+    q->front = (q->front + 1) % q->cap;
+    q->size--;
+    return value;
 };
 
 /*
-* Print the queue.
-*/
-void  Qprint(queue* q)
+ * Return the rear value, but do not remove it from the queue.
+ * If the queue is empty, return -1.
+ *
+ * @return value or -1
+ */
+int Qpeek(queue* q)
 {
-  int i;
+    if (Qempty(q)) { return -1; }
 
-  printf("queue: ");
-
-  i = 0;
-  while (i < q->size)
-  {
-    int j;
-
-    j = (q->front + i) % q->cap;
-    printf("%d ", q->items[j]);
-    i++;
-  }
-
-  printf("\n");
+    return q->items[q->front];
 };
-
 
 /*
-* Print the queue, showing the memory layout.
-*/
-void  Qmem(queue* q)
+ * Print the queue.
+ */
+void Qprint(queue* q)
 {
-  int i;
-  int rear;
+    int i;
 
-  rear = (q->front + q->size) % q->cap;
+    printf("queue: ");
 
-  printf("queue %d(%d/%d):\t", q->front, q->size, q->cap);
+    i = 0;
+    while (i < q->size)
+    {
+        int j;
 
-  i = 0;
-  while (i < q->cap)
-  {
-    if (i >= rear && i < q->front) printf("* ");
-    else if (i == q->front) printf("[%d] ", q->items[i]);
-    else printf("%d ", q->items[i]);
-    i++;
-  }
-  printf("\n");
+        j = (q->front + i) % q->cap;
+        printf("%d ", q->items[j]);
+        i++;
+    }
+
+    printf("\n");
 };
 
-void  test_queue(void)
+/*
+ * Print the queue, showing the memory layout.
+ */
+void Qmem(queue* q)
 {
-  queue*  q = malloc(sizeof(queue));
+    int i;
+    int rear;
 
-  Qinit(q);
+    rear = (q->front + q->size) % q->cap;
 
-  printf("pop: %d\n", Qpop(q));
+    printf("queue %d(%d/%d):\t", q->front, q->size, q->cap);
 
-  Qmem(q);
-  Qpush(q, 1);
-  Qpush(q, 2);
-  Qpush(q, 3);
-  Qpush(q, 4);
-  Qpush(q, 5);
+    i = 0;
+    while (i < q->cap)
+    {
+        if (i >= rear && i < q->front) printf("* ");
+        else if (i == q->front) printf("[%d] ", q->items[i]);
+        else printf("%d ", q->items[i]);
+        i++;
+    }
+    printf("\n");
+};
 
-  Qmem(q);
+void test_queue(void)
+{
+    queue* q = malloc(sizeof(queue));
 
-  printf("pop: %d\n", Qpop(q));
-  printf("pop: %d\n", Qpop(q));
-  Qmem(q);
+    Qinit(q);
 
+    printf("pop: %d\n", Qpop(q));
 
-  Qpush(q, 6);
-  Qpush(q, 7);
-  Qmem(q);
+    Qmem(q);
+    Qpush(q, 1);
+    Qpush(q, 2);
+    Qpush(q, 3);
+    Qpush(q, 4);
+    Qpush(q, 5);
 
-  Qpush(q, 8);
-  Qmem(q);
-  Qpush(q, 1);
-  Qpush(q, 1);
-  Qpush(q, 1);
-  Qpop(q);
-  Qmem(q);
-  Qpush(q, 1);
-  Qmem(q);
-  Qpush(q, 1);
-  Qmem(q);
-  Qpush(q, 9);
-  Qmem(q);
+    Qmem(q);
 
-  Qfree(q);
-  free(q);
+    printf("pop: %d\n", Qpop(q));
+    printf("pop: %d\n", Qpop(q));
+    Qmem(q);
+
+    Qpush(q, 6);
+    Qpush(q, 7);
+    Qmem(q);
+
+    Qpush(q, 8);
+    Qmem(q);
+    Qpush(q, 1);
+    Qpush(q, 1);
+    Qpush(q, 1);
+    Qpop(q);
+    Qmem(q);
+    Qpush(q, 1);
+    Qmem(q);
+    Qpush(q, 1);
+    Qmem(q);
+    Qpush(q, 9);
+    Qmem(q);
+
+    Qfree(q);
+    free(q);
 }

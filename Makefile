@@ -58,7 +58,7 @@ fclean: clean
 prune: fclean $(LLIB_fclean)
 
 format:
-	clang-format -i $(SRC)
+	clang-format -i $(SRC) $(wildcard include/*.h)
 
 
 #

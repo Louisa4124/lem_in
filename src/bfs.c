@@ -38,7 +38,7 @@ int bfs(int* cap, int src, int sink, path* parents, adjacency* adj)
         int u;
         while ((u = AgetNextAdj(adj, v, &i)) != -1)
         {
-            // printf("checking edge from %d to %d (capu %d):", v, u, cap[u]);
+            // printf("checking edge from %d to %d (cap%d %d):", v, u, u, cap[u]);
             if (!used[u] && cap[u])
             {
                 // printf("not used\n");

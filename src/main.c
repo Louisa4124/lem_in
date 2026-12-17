@@ -41,7 +41,7 @@ map ex_1 = {
 
 */
 
-map ex_2_1 = {
+map ex_2 = {
 .V = 4,
 .E = 5,
 .src = 0,
@@ -99,9 +99,9 @@ int main(void)
 
     for (int i = 0; i < current->E; i++)
     {
-        printf("(%d->%d) ", current->links[i][0], current->links[i][1]);
+        printf("(%d<->%d) ", current->links[i][0], current->links[i][1]);
         AaddAdjToNode(adj, current->links[i][0], current->links[i][1]);
-        // maybe add inverse too ? (ei1, ei0)
+        AaddAdjToNode(adj, current->links[i][1], current->links[i][0]);
     }
     printf("\n");
     printf("adjacency list:\n");
@@ -111,9 +111,17 @@ int main(void)
 
     if (!r)
     {
-        printf("not path found...\n");
+        printf("no path found...\n");
         return (0);
     }
+
+    // if n path == n ajd from src, go to run
+    // else, go to pathfinder with dfs
+    // pathFinder(... dfs)
+    //
+    // compare total lenght of each set / ants
+
+
     printf("paths:\n");
     ft_lstiter(paths, (void (*)(void*)) Pprint);
 

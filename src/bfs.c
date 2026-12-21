@@ -1,8 +1,7 @@
 #include "adjency.h"
-#include "path.h"
 #include "queue.h"
+#include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
 
 void printArr(int n, int* arr)
 {
@@ -10,68 +9,84 @@ void printArr(int n, int* arr)
     printf("\n");
 }
 
-// cap: array of used vertices
-// path: path found
-// src: source
-// sink: target
-// adj: grpah
-
-int bfs(int* cap, int src, int sink, path* parents, adjacency* adj)
+// true if one unit of flow already goes through the tunnel u -> w
+static bool hasFlow(int u, int w, int src, int sink, int* prev, int* next, int direct)
 {
-    int V = sink + 1;
+    if (u == src && w == sink) return direct;
+    if (u != src && next[u] == w) return true;
+    if (w != sink && prev[w] == u) return true;
+    return false;
+}
 
+// mark state `to` as reached from state `from` and enqueue it
+static void visit(queue* q, int* parent, int from, int to)
+{
+    if (parent[to] != -2) return;
+    parent[to] = from;
+    Qpush(q, to);
+}
+
+/*
+ * Search an augmenting path from src to sink in the residual graph.
+ *
+ * Each room v has two states: in (2 * v) and out (2 * v + 1). A room already
+ * on a path (prev[v] != -1) is full: entering it by a new tunnel only allows
+ * going backward along its path (cancelling flow).
+ *
+ * parent: 2 * V entries, filled with the parent state of each reached state
+ * (-1 for the start, -2 if not reached). On success, walk it back from
+ * state (sink, in) = 2 * sink.
+ */
+bool bfs(adjacency* adj, int V, int src, int sink, int* prev, int* next, int direct, int* parent)
+{
     queue q;
-    Qinit(&q);
-    Qpush(&q, src);
 
-    int* p    = calloc(V, sizeof(int));   // parents
-    int* used = calloc(V, sizeof(int));   // used for this iteration
+    for (int i = 0; i < 2 * V; i++) parent[i] = -2;
 
-    used[src] = 1;
-    p[src]    = -1;
+    if (!Qinit(&q)) return false;
+
+
+    // we do not set the in for the src room, because it has infinite capacity, ants only need to leave src
+    parent[2 * src + 1] = -1;
+
+    // store 2 data in one state:
+    // room = q / 2     (old state)
+    // side = q % 2     (0 = in, just arrived, 1 = out, ready to leave)
+
+    Qpush(&q, 2 * src + 1);
 
     while (!Qempty(&q))
     {
-        int v = Qpop(&q);
+        int s = Qpop(&q);
+        int u = s / 2;
 
-        int i = 1;
-        int u;
-        while ((u = AgetNextAdj(adj, v, &i)) != -1)
+        if (s % 2 == 0)
         {
-            // printf("checking edge from %d to %d (cap%d %d):", v, u, u, cap[u]);
-            if (!used[u] && cap[u])
-            {
-                // printf("not used\n");
-                used[u] = 1;
-                Qpush(&q, u);
-                p[u] = v;
+            // side = in
+            // free room -> cross it
+            if (prev[u] == -1) visit(&q, parent, s, 2 * u + 1);
+            // full room -> go back along its path
+            else if (prev[u] != src) visit(&q, parent, s, 2 * prev[u] + 1);
+            continue;
+        }
 
-                if (u == sink)
-                {
-                    // printf("sinked ");
-                    int j = 0;
-                    for (int v = u; v != -1; v = p[v])
-                    {
-                        parents->nodes[j] = v;
-                        j++;
-                    }
-                    parents->len = j;
-
-                    Qfree(&q);
-                    free(used);
-                    free(p);
-                    return 1;
-                }
-            }
-            else
+        // out: take any tunnel with no flow on it
+        int i = 1;
+        int w;
+        while ((w = AgetNextAdj(adj, u, &i)) != -1)
+        {
+            if (w == src || hasFlow(u, w, src, sink, prev, next, direct)) continue;
+            visit(&q, parent, s, 2 * w);
+            if (w == sink)
             {
-                // printf("used \n");
+                Qfree(&q);
+                return true;
             }
         }
+        // out: undo the unit crossing this room
+        if (u != src && prev[u] != -1) visit(&q, parent, s, 2 * u);
     }
 
     Qfree(&q);
-    free(used);
-    free(p);
-    return 0;
+    return false;
 }

@@ -5,68 +5,115 @@
 #include <stdlib.h>
 #include <string.h>
 
-bool bfs(int* used, int src, int sink, path* parents, adjacency* adj);
+bool bfs(adjacency* adj, int V, int src, int sink, int* prev, int* next, int direct, int* parent);
 
-void printArr(int n, int* arr);
-
-void reverseArr(int n, int* arr)
+// Apply the augmenting path stored in `parent` (see bfs) to prev/next.
+// A step between two rooms a -> b is either:
+//  - (a, out) -> (b, in): new flow on tunnel a -> b
+//  - (a, in) -> (b, out): cancel the existing flow b -> a
+static void augment(int* parent, int src, int sink, int* prev, int* next, int* direct)
 {
-    int left;
-    int buf;
-
-    left = 0;
-    n--;
-    while (left < n)
+    // first pass: cancels
+    for (int s = 2 * sink; parent[s] != -1; s = parent[s])
     {
-        buf       = arr[left];
-        arr[left] = arr[n];
-        arr[n]    = buf;
-        left++;
-        n--;
+        int a = parent[s] / 2;
+        int b = s / 2;
+
+        if (a == b || parent[s] % 2 == 1) continue;
+        if (next[b] == a) next[b] = -1;
+        if (prev[a] == b) prev[a] = -1;
+    }
+    // second pass: new flow
+    for (int s = 2 * sink; parent[s] != -1; s = parent[s])
+    {
+        int a = parent[s] / 2;
+        int b = s / 2;
+
+        if (a == b || parent[s] % 2 == 0) continue;
+        if (a != src) next[a] = b;
+        if (b != sink) prev[b] = a;
+        if (a == src && b == sink) *direct = 1;
     }
 }
 
+// keep the current ordering rule: shorter than the head goes first
+static bool addPath(t_list** paths, path* p)
+{
+    t_list* n;
+
+    if (!p) return false;
+    n = ft_lstnew(p);
+    if (!n)
+    {
+        Pfree(p);
+        return false;
+    }
+    if (*paths == NULL || ((path*) (*paths)->content)->len > p->len) ft_lstadd_front(paths, n);
+    else ft_lstadd_back(paths, n);
+    return true;
+}
+
+// build the path src -> first -> ... -> sink by following next[]
+static path* buildPath(int src, int sink, int first, int* next)
+{
+    int   len = 2;
+    path* p;
+
+    for (int v = first; v != sink; v = next[v]) len++;
+    p = Pnew(len);
+    if (!p) return NULL;
+    p->nodes[0] = src;
+    len         = 1;
+    for (int v = first; v != sink; v = next[v]) p->nodes[len++] = v;
+    p->nodes[len] = sink;
+    return p;
+}
+
+// Find a maximum set of paths from src to sink sharing no room (except src
+// and sink), by repeated augmenting path search (Edmonds-Karp, vertex
+// capacity 1).
+// prev[v]/next[v]: neighbours of room v on its current path, -1 if v is free.
 bool pathFinder(adjacency* adj, int V, int src, int sink, t_list** paths)
 {
-    int* cap = calloc(V, sizeof(int));
-    for (int i = 0; i <= V; i++) { cap[i] = 1; }
+    int* prev   = malloc(V * sizeof(int));
+    int* next   = malloc(V * sizeof(int));
+    int* parent = malloc(2 * V * sizeof(int));
+    int  direct = 0;   // direct tunnel src-sink used
+    int  i      = 1;
+    int  w;
 
-    int r = 1;
-
-    int kaboum = 20;
-    while (r)
+    if (!prev || !next || !parent)
     {
-        if (!kaboum--)
+        free(prev);
+        free(next);
+        free(parent);
+        return false;
+    }
+    for (int v = 0; v < V; v++) prev[v] = next[v] = -1;
+
+    while (bfs(adj, V, src, sink, prev, next, direct, parent))
+        augment(parent, src, sink, prev, next, &direct);
+
+    // every neighbour of src whose prev is src starts a path
+    while ((w = AgetNextAdj(adj, src, &i)) != -1)
+    {
+        if (w != sink && prev[w] == src) addPath(paths, buildPath(src, sink, w, next));
+    }
+    if (direct)
+    {
+        path* p = Pnew(2);
+        if (p)
         {
-            printf("kaboum!\n");
-            return false;
+            p->nodes[0] = src;
+            p->nodes[1] = sink;
         }
-
-        path* parents = Pnew(V + 1);
-        // printArr(V, cap);
-        r = bfs(cap, src, sink, parents, adj);
-        if (!r) { break; }
-
-        // printArr(parents->len * 2, parents->nodes);
-        reverseArr(parents->len, parents->nodes);
-        // printArr(parents->len * 2, parents->nodes);
-
-        t_list* n = ft_lstnew(parents);
-
-        if (*paths == NULL || ((path*) (*paths)->content)->len > parents->len)
-            ft_lstadd_front(paths, n);
-        else ft_lstadd_back(paths, n);
-
-        for (int i = 1; i < parents->len - 1; i++)
-        {
-            int v  = parents->nodes[i];
-            cap[v] = 0;
-        }
+        addPath(paths, p);
     }
 
-    free(cap);
-    if (*paths == NULL) return false;
-    return true;
+    free(prev);
+    free(next);
+    free(parent);
+    return (*paths != NULL);
 }
 
 extern int g_ants;

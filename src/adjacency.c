@@ -9,7 +9,7 @@ adjacency* Anew(int n)
     a = malloc(sizeof(adjacency));
     if (!a) return NULL;
 
-    a->nodes = malloc(n * n * sizeof(int));
+    a->nodes = calloc(n * n, sizeof(int));
     if (!a->nodes)
     {
         free(a);

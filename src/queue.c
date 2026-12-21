@@ -29,7 +29,8 @@ bool Qinit(queue* q)
 void Qfree(queue* q)
 {
 #ifdef QUEUE_REALLOC
-    if (!q->items) free(q->items);
+    free(q->items);
+    q->items = NULL;
 #else
     (void) q;
 #endif

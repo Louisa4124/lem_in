@@ -9,17 +9,17 @@
 
 typedef struct
 {
-    int V;
-    int E;
-    int src;
-    int sink;
-    int links[][2];
+    int V;            // number of vertices
+    int E;            // number of edges
+    int src;          // source vertice
+    int sink;         // sink vertice
+    int links[][2];   // edges
 } map;
 
 /* [0]-[2]-[3]-[1] */
 
 map ex_1 = {
-.V = 3,
+.V = 4,
 .E = 3,
 .src = 0,
 .sink = 1,
@@ -42,7 +42,7 @@ map ex_1 = {
 */
 
 map ex_2 = {
-.V = 4,
+.V = 5,
 .E = 5,
 .src = 0,
 .sink = 4,
@@ -112,14 +112,9 @@ int main(void)
     if (!r)
     {
         printf("no path found...\n");
+        Afree(adj);
         return (0);
     }
-
-    // if n path == n ajd from src, go to run
-    // else, go to pathfinder with dfs
-    // pathFinder(... dfs)
-    //
-    // compare total lenght of each set / ants
 
     printf("paths:\n");
     ft_lstiter(paths, (void (*)(void*)) Pprint);
@@ -127,6 +122,7 @@ int main(void)
     pathRunner(paths, g_ants);
 
     ft_lstclear(&paths, (void (*)(void*)) Pfree);
+    Afree(adj);
     return (0);
 }
 

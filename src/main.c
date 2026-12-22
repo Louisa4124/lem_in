@@ -1,4 +1,4 @@
-#include "adjency.h"
+#include "adjlist.h"
 #include "libft.h"
 #include "path.h"
 #include <fcntl.h>
@@ -86,7 +86,7 @@ map ex_3 = {
 int g_ants = 3;
 int g_ends = 0;
 
-bool pathFinder(adjacency* adj, int V, int src, int sink, t_list** paths);
+bool pathFinder(adjlist* adj, int V, int src, int sink, t_list** paths);
 void pathRunner(t_list* paths, int ants);
 
 int main(void)
@@ -95,24 +95,24 @@ int main(void)
     map*    current = &ex_3;
 
     // create adjacency list from the edges list
-    adjacency* adj = Anew(current->V);
+    adjlist* adj = ALnew(current->V);
 
     for (int i = 0; i < current->E; i++)
     {
         printf("(%d<->%d) ", current->links[i][0], current->links[i][1]);
-        AaddAdjToNode(adj, current->links[i][0], current->links[i][1]);
-        AaddAdjToNode(adj, current->links[i][1], current->links[i][0]);
+        ALadd(adj, current->links[i][0], current->links[i][1]);
+        ALadd(adj, current->links[i][1], current->links[i][0]);
     }
     printf("\n");
     printf("adjacency list:\n");
-    Aprint(adj);
+    ALprint(adj);
 
     int r = pathFinder(adj, current->V, current->src, current->sink, &paths);
 
     if (!r)
     {
         printf("no path found...\n");
-        Afree(adj);
+        ALfree(adj);
         return (0);
     }
 
@@ -122,7 +122,7 @@ int main(void)
     pathRunner(paths, g_ants);
 
     ft_lstclear(&paths, (void (*)(void*)) Pfree);
-    Afree(adj);
+    ALfree(adj);
     return (0);
 }
 

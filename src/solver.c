@@ -1,11 +1,10 @@
-#include "adjency.h"
+#include "adjlist.h"
+#include "bfs.h"
 #include "libft.h"
 #include "path.h"
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
-
-bool bfs(adjacency* adj, int V, int src, int sink, int* prev, int* next, int direct, int* parent);
 
 // Apply the augmenting path stored in `parent` (see bfs) to prev/next.
 // A step between two rooms a -> b is either:
@@ -14,22 +13,22 @@ bool bfs(adjacency* adj, int V, int src, int sink, int* prev, int* next, int dir
 static void augment(int* parent, int src, int sink, int* prev, int* next, int* direct)
 {
     // first pass: cancels
-    for (int s = 2 * sink; parent[s] != -1; s = parent[s])
+    for (int s = stateOf(sink, IN); parent[s] != STATE_START; s = parent[s])
     {
-        int a = parent[s] / 2;
-        int b = s / 2;
+        int a = roomOf(parent[s]);
+        int b = roomOf(s);
 
-        if (a == b || parent[s] % 2 == 1) continue;
+        if (a == b || sideOf(parent[s]) == OUT) continue;
         if (next[b] == a) next[b] = -1;
         if (prev[a] == b) prev[a] = -1;
     }
     // second pass: new flow
-    for (int s = 2 * sink; parent[s] != -1; s = parent[s])
+    for (int s = stateOf(sink, IN); parent[s] != STATE_START; s = parent[s])
     {
-        int a = parent[s] / 2;
-        int b = s / 2;
+        int a = roomOf(parent[s]);
+        int b = roomOf(s);
 
-        if (a == b || parent[s] % 2 == 0) continue;
+        if (a == b || sideOf(parent[s]) == IN) continue;
         if (a != src) next[a] = b;
         if (b != sink) prev[b] = a;
         if (a == src && b == sink) *direct = 1;
@@ -73,12 +72,12 @@ static path* buildPath(int src, int sink, int first, int* next)
 // and sink), by repeated augmenting path search (Edmonds-Karp, vertex
 // capacity 1).
 // prev[v]/next[v]: neighbours of room v on its current path, -1 if v is free.
-bool pathFinder(adjacency* adj, int V, int src, int sink, t_list** paths)
+bool pathFinder(adjlist* adj, int V, int src, int sink, t_list** paths)
 {
-    int* prev   = malloc(V * sizeof(int));
-    int* next   = malloc(V * sizeof(int));
+    int* prev   = malloc(V * sizeof(int));      // walk backward, cancel move
+    int* next   = malloc(V * sizeof(int));      // walk forward, move
     int* parent = malloc(2 * V * sizeof(int));
-    int  direct = 0;   // direct tunnel src-sink used
+    int  direct = 0;   // direct tunnel src-sink used, updated by augment
     int  i      = 1;
     int  w;
 
@@ -92,10 +91,13 @@ bool pathFinder(adjacency* adj, int V, int src, int sink, t_list** paths)
     for (int v = 0; v < V; v++) prev[v] = next[v] = -1;
 
     while (bfs(adj, V, src, sink, prev, next, direct, parent))
+    {
+        printWalk(parent, sink);
         augment(parent, src, sink, prev, next, &direct);
+    }
 
     // every neighbour of src whose prev is src starts a path
-    while ((w = AgetNextAdj(adj, src, &i)) != -1)
+    while ((w = ALnext(adj, src, &i)) != -1)
     {
         if (w != sink && prev[w] == src) addPath(paths, buildPath(src, sink, w, next));
     }

@@ -34,5 +34,13 @@ res:
 [b][a] = 0
 ```
 
+# impl
 
-# Dinic
+## how to check the capacity
+we use a simple trick, here if a room has a predecessor, it mean there is a path going throuh, so the room is full
+has a predecessor == is full
+
+## how to keep track of the path while in the bfs?
+keep an array of previous and next room
+the path is not readed linearly but decomposed between rooms
+that path representation is disjointed from the paht traced by the graph

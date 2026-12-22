@@ -5,6 +5,32 @@
 #include <string.h>
 
 /*
+ * NOTE: making the queue general purpose
+ *
+ * This queue only stores int. Two ways to store any type:
+ *
+ * 1. By pointer (like libft's t_list): items is a `void**`, Qpush takes a
+ *    `void*` and Qpop returns it (NULL if empty).
+ *    - the queue API barely changes
+ *    - the queue does not own the elements: the caller must allocate each
+ *      one (one malloc per push for a struct) and free it after the pop,
+ *      plus free what is left in the queue on an early exit
+ *    - slow for a bfs: thousands of small allocations, scattered in memory
+ *
+ * 2. By value: the queue copies the element into its own buffer.
+ *    Qinit(q, sizeof(elem)) stores an `elem_size`, items is a `char*` of
+ *    cap * elem_size bytes, slot i is at items + i * elem_size.
+ *      bool Qpush(queue* q, const void* elem);  // memcpy in
+ *      bool Qpop(queue* q, void* out);          // memcpy out, false if empty
+ *    - no allocation per element, nothing for the caller to free
+ *    - Qpop/Qpeek cannot return -1 for "empty" anymore: they return a bool
+ *      and write the element through `out`
+ *    - no type checking: pushing the wrong type compiles fine
+ *
+ * For the bfs states (two ints), by value is the right choice.
+ */
+
+/*
  * Initialize a queue. Must be called before any operation.
  * If QUEUE_REALLOC is defined, allocate QUEUE_CAP items.
  *

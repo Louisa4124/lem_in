@@ -1,12 +1,13 @@
-#include "adjency.h"
+#include "adjlist.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 
-adjacency* Anew(int n)
+adjlist* ALnew(int n)
 {
-    adjacency* a;
+    adjlist* a;
 
-    a = malloc(sizeof(adjacency));
+    a = malloc(sizeof(adjlist));
     if (!a) return NULL;
 
     a->nodes = calloc(n * n, sizeof(int));
@@ -20,13 +21,13 @@ adjacency* Anew(int n)
     return a;
 }
 
-void Afree(adjacency* p)
+void ALfree(adjlist* p)
 {
     free(p->nodes);
     free(p);
 }
 
-void Aprint(adjacency* a)
+void ALprint(adjlist* a)
 {
     int i;
 
@@ -46,7 +47,7 @@ void Aprint(adjacency* a)
     }
 }
 
-bool AaddAdjToNode(adjacency* a, int node_id, int adjacent)
+bool ALadd(adjlist* a, int node_id, int adjacent)
 {
     int p;
 
@@ -64,13 +65,13 @@ bool AaddAdjToNode(adjacency* a, int node_id, int adjacent)
     return true;
 }
 
-int AgetNodeAdjCount(adjacency* a, int nid)
+int ALcount(adjlist* a, int nid)
 {
     if (nid >= a->n) return -1;
     return a->nodes[nid * a->n];
 }
 
-int AgetNextAdj(adjacency* a, int nid, int* counter)
+int ALnext(adjlist* a, int nid, int* counter)
 {
     // node does not exist
     if (nid >= a->n) return -1;

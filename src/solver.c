@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern int g_debug;
+
 // Apply the augmenting path stored in `parent` (see bfs) to prev/next.
 // A step between two rooms a -> b is either:
 //  - (a, out) -> (b, in): new flow on tunnel a -> b
@@ -92,7 +94,7 @@ bool pathFinder(adjlist* adj, int V, int src, int sink, t_list** paths)
 
     while (bfs(adj, V, src, sink, prev, next, direct, parent))
     {
-        printWalk(parent, sink);
+        if (g_debug) printWalk(parent, sink);
         augment(parent, src, sink, prev, next, &direct);
     }
 
@@ -156,8 +158,10 @@ void dispatchAnts(path* p)
 
     // print ant movement
     printf("L%d-%d ", ant_id, p->nodes[1]);
+    // direct src-sink tunnel: the ant is already arrived
+    if (p->len == 2) g_ends++;
     // mark first room as occupied by ant
-    p->nodes[p->len + 1] = ant_id;
+    else p->nodes[p->len + 1] = ant_id;
     ant_id++;
 }
 

@@ -107,8 +107,8 @@ bool bfs(adjlist* adj, int V, int src, int sink, int* prev, int* next, int direc
  *
  * First line: the states met when following parent[] from (sink, IN) back to
  * the start state, which is the order augment() reads them.
- * Second line: the rooms of the same walk read forward. `-` is a tunnel
- * taken, `~` is a cancel step (walking an existing path backward).
+ * Second line: the rooms of the same walk read forward. `-` is a forward step
+ * (new tunnel), `~` is a cancel step (walking an existing path backward).
  */
 void printWalk(int* parent, int sink)
 {
@@ -137,10 +137,8 @@ void printWalk(int* parent, int sink)
     printf("forward:  %d", roomOf(states[0]));
     for (int i = 1; i < n; i++)
     {
-        // a step inside one room (IN <-> OUT) does not change room
-        if (roomOf(states[i]) == roomOf(states[i - 1])) continue;
-        // leaving from an IN side to another room is a cancel step
-        printf("%c%d", sideOf(states[i - 1]) == IN ? '~' : '-', roomOf(states[i]));
+        if (isForwardStep(states[i - 1], states[i])) printf("-%d", roomOf(states[i]));
+        else if (isCancelStep(states[i - 1], states[i])) printf("~%d", roomOf(states[i]));
     }
     printf("\n");
     free(states);

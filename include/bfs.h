@@ -14,6 +14,14 @@ static inline int stateOf(int room, int side) { return 2 * room + side; }
 static inline int roomOf(int state) { return state / 2; }
 static inline int sideOf(int state) { return state % 2; }
 
+/* steps of the walk found by bfs that change room */
+static inline bool isForwardStep(int from, int to) {
+  return roomOf(from) != roomOf(to) && sideOf(from) == OUT;
+}
+static inline bool isCancelStep(int from, int to) {
+  return roomOf(from) != roomOf(to) && sideOf(from) == IN;
+}
+
 /* parent[] values for states that have no parent state */
 #define STATE_START -1  // the start state (src, OUT)
 #define STATE_UNSEEN -2 // not reached by the search

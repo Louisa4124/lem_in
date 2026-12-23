@@ -22,6 +22,7 @@ traces marked **(read)** were derived by hand from the code. See
 9. [Complexity](#9-complexity)
 10. [Known limitations and oddities](#10-known-limitations-and-oddities)
 11. [How the traces were checked](#11-how-the-traces-were-checked)
+12. [Making the adjacency list faster](#12-making-the-adjacency-list-faster)
 
 Vocabulary used throughout:
 
@@ -155,7 +156,10 @@ int ALnext(adjlist* a, int nid, int* counter)
 *(src/adjlist.c:ALnext)*
 
 Each tunnel is stored twice, once in each row (`main` calls `ALadd` in
-both directions), because a tunnel can be walked both ways.
+both directions), because a tunnel can be walked both ways. `ALadd` refuses a
+neighbour that is already in the row (`ALhas` scans the row first), so a
+tunnel listed twice in a map is stored only once. Section 12 looks at the
+cost of that scan.
 
 ### `queue`: the BFS waiting line
 
@@ -550,7 +554,7 @@ backwards through `parent` and updates the flow.
 ### Forward steps and cancel steps
 
 Look at each pair of consecutive states `parent[s] -> s`, with rooms
-`a = parent[s] / 2` and `b = s / 2`:
+`a = roomOf(parent[s])` and `b = roomOf(s)`:
 
 | step | sides | transition | effect |
 |---|---|---|---|
@@ -560,51 +564,66 @@ Look at each pair of consecutive states `parent[s] -> s`, with rooms
 
 The side of the *first* state tells the two apart: leaving from an `out` side
 is a forward step, leaving from an `in` side to another room is a cancel step.
-That is what `parent[s] % 2` tests.
+`isForwardStep(parent[s], s)` and `isCancelStep(parent[s], s)` in
+`include/bfs.h` make exactly this test.
 
 ### The two passes
 
 ```c
-    // first pass: cancels
-    for (int s = 2 * sink; parent[s] != -1; s = parent[s])
-    {
-        int a = parent[s] / 2;
-        int b = s / 2;
+static void addTunnel(int a, int b, int src, int sink, int* prev, int* next, int* direct)
+{
+    if (a == src && b == sink) *direct = 1;
+    if (a != src) next[a] = b;
+    if (b != sink) prev[b] = a;
+}
 
-        if (a == b || parent[s] % 2 == 1) continue;
-        if (next[b] == a) next[b] = -1;
-        if (prev[a] == b) prev[a] = -1;
-    }
-    // second pass: new flow
-    for (int s = 2 * sink; parent[s] != -1; s = parent[s])
-    {
-        int a = parent[s] / 2;
-        int b = s / 2;
+static void removeTunnel(int a, int b, int* prev, int* next)
+{
+    next[a] = -1;
+    prev[b] = -1;
+}
 
-        if (a == b || parent[s] % 2 == 0) continue;
-        if (a != src) next[a] = b;
-        if (b != sink) prev[b] = a;
-        if (a == src && b == sink) *direct = 1;
+static void augment(int* parent, int src, int sink, int* prev, int* next, int* direct)
+{
+    for (int s = stateOf(sink, IN); parent[s] != STATE_START; s = parent[s])
+    {
+        if (isCancelStep(parent[s], s)) removeTunnel(roomOf(s), roomOf(parent[s]), prev, next);
     }
+    for (int s = stateOf(sink, IN); parent[s] != STATE_START; s = parent[s])
+    {
+        if (isForwardStep(parent[s], s))
+            addTunnel(roomOf(parent[s]), roomOf(s), src, sink, prev, next, direct);
+    }
+}
 ```
-*(src/solver.c:augment)*
+*(src/solver.c:addTunnel, removeTunnel, augment; comments left out)*
 
-Both loops walk the same chain, from (end, in) = `2 * sink` back to the
-starting state (the one whose `parent` is `-1`).
+Both loops walk the same chain, from (end, in) = `stateOf(sink, IN)` back to
+the starting state (the one whose `parent` is `STATE_START`).
 
 - The **first pass** keeps only the cancel steps and erases the cancelled
-  tunnel `b -> a` from both arrays.
+  tunnel `b -> a` from both arrays (`removeTunnel(b, a)`).
 - The **second pass** keeps only the forward steps and writes the new tunnel
-  `a -> b` into both arrays (skipping the entries of start and end, which have
-  none, and setting `direct` for the start-end tunnel).
+  `a -> b` into both arrays (`addTunnel(a, b)`, which skips the entries of
+  start and end, since they have none, and sets `direct` for the start-end
+  tunnel).
+
+`removeTunnel` needs no test. A cancel step `(a, in) -> (b, out)` is only made
+by T2, which goes to `b = prev[a]` and never to the start, so `prev[a] == b`
+holds. `augment` always writes and erases both halves of a tunnel together,
+so for two ordinary rooms `prev[a] == b` and `next[b] == a` mean the same
+thing, and `next[b] == a` holds too.
 
 The reason for two passes is that one room can be touched by both kinds of
 step. In `ex_3`, room 2 loses its predecessor 1 (cancel) and gains the
 predecessor 4 (forward); room 1 loses its successor 2 and gains the
-successor 5. Doing every erasure first and every write afterwards guarantees
-that an erasure can never wipe out a value that was just written. The `if`
-guards in the first pass add a second protection: an entry is erased only if
-it still describes the cancelled tunnel.
+successor 5. This always happens: after a cancel step back to room `b`, the
+walk leaves `b` by a new tunnel. Reading the walk from the end, that new
+tunnel comes first, so in a single pass the cancel would then erase
+`next[b]` just after it was written. Doing every erasure first and every write
+afterwards rules this out. The order of the passes is the only protection:
+with the two passes swapped, the second search on `ex_3` corrupts the flow
+and `pathFinder` never stops.
 
 ### On `ex_3`, second walk (run for the arrays, read for the step list)
 
@@ -1127,11 +1146,12 @@ These were noticed while documenting; nothing was changed.
   failing map was searched for or found while writing this document.)
 - **The adjacency list is `V * V` ints** (section 9): large maps from the
   generator will use a lot of memory for mostly empty rows.
-- **A row can overflow.** Row `i` has room for a count and `n - 1`
-  neighbours. `ALadd` does not detect duplicates (there is a
-  `// TODO: remove duplicate`) and only checks `node_id`, not `adjacent` or
-  the count. A tunnel listed several times could push a row past its `n`
-  cells into the next row.
+- **A row can still overflow, in one case.** Row `i` has room for a count
+  and `n - 1` neighbours. `ALadd` refuses duplicates, but it only checks
+  `node_id`, not `adjacent` or the count, and it accepts a room linked to
+  itself. A room linked to itself *and* to every other room has `n`
+  neighbours, one more than its row holds, and the last one is written into
+  the next row.
 - **Allocation failures in the search are silent.** `visit` ignores the
   return value of `Qpush`: if the queue cannot grow, the state is marked
   reached but never explored. Likewise, if `Qinit` fails, `bfs` returns
@@ -1192,3 +1212,61 @@ set.
 | direct start-end tunnel behaviour and output | run, on an extra graph not in the repository |
 | greedy failure on `ex_3` | read (the greedy BFS is no longer in the source) |
 | complexity figures | read |
+| `ALadd` timings (section 12) | run, with a throwaway benchmark built with `-O2`, not in the repository |
+
+---
+
+## 12. Making the adjacency list faster
+
+### What adding a tunnel costs now
+
+Before appending, `ALadd` calls `ALhas`, which scans the row of `node_id`
+with `ALnext` to refuse a duplicate. Only that one row is scanned, not the
+whole list. Adding the k-th neighbour of a room compares against the `k - 1`
+already there, so a room that ends with `d` neighbours costs about `d² / 2`
+comparisons in total, and building the whole list costs the sum of that over
+all rooms.
+
+On a typical lem-in map a room has between 2 and 10 tunnels, which is a few
+dozen comparisons per room. The worst case is a hub, a room linked to
+(almost) every other room, where `d` is close to `n`. Measured on a
+5000-room star (room 0 linked to all the others):
+
+| what | time |
+|---|---|
+| adding all 9998 entries (row 0 grows to 4999 neighbours) | 32.5 ms |
+| adding the same links again, all refused as duplicates | 12.6 ms |
+
+The second line is the scan alone: about 12.5 million comparisons, roughly
+1 ns each. The first line also pays for the first touches of the memory
+`calloc` returned.
+
+### The real limit is the `n * n` block
+
+The scan is not what stops large maps. `ALnew` gives every room a row of `n`
+ints, whatever its number of tunnels (section 9): 100 MB for 5000 rooms,
+1.6 GB for 20 000. Above 46340 rooms `n * n` overflows an `int`.
+
+### Options, if it ever matters
+
+1. **Remove duplicates once, after loading.** `ALadd` goes back to a plain
+   append. After the last tunnel, sort each row and drop repeated
+   neighbours: `O(E log d)` in total instead of `O(d²)` per room. This keeps
+   the current layout, so it does not help with memory.
+2. **A bit matrix for "already linked?".** `n * n` bits answer the question
+   in constant time: 3 MB for 5000 rooms. It grows as `n²` too, so it makes
+   the memory problem worse, only more slowly than the int block.
+3. **Rows sized to the real number of neighbours.** Either each room owns an
+   array that doubles when full (like the queue), or, since the parser reads
+   every tunnel before the solver starts, one block of `2 * E` ints with an
+   offset per room (count the neighbours of each room first, then fill).
+   Memory drops to `O(V + E)`, the `n * n` overflow disappears, and the
+   duplicate scan
+   stays short because a row only holds real neighbours. `ALnext` and
+   `ALcount` keep their interface, so `bfs` and `pathFinder` do not change.
+   This is the most work, but it is the only option that fixes the limit
+   above.
+
+The scan is kept for now: it is simple, and fast enough for the maps
+lem-in deals with. Option 3 is the one to pick once maps grow past a few
+thousand rooms.

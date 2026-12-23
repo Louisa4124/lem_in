@@ -6,32 +6,36 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Apply the augmenting path stored in `parent` (see bfs) to prev/next.
-// A step between two rooms a -> b is either:
-//  - (a, out) -> (b, in): new flow on tunnel a -> b
-//  - (a, in) -> (b, out): cancel the existing flow b -> a
+// add the tunnel a -> b to the flow. src has no next[] and sink no prev[]
+// (several paths share them), so a src -> sink tunnel only sets direct
+static void addTunnel(int a, int b, int src, int sink, int* prev, int* next, int* direct)
+{
+    if (a == src && b == sink) *direct = 1;
+    if (a != src) next[a] = b;
+    if (b != sink) prev[b] = a;
+}
+
+// remove the tunnel a -> b from the flow
+static void removeTunnel(int a, int b, int* prev, int* next)
+{
+    next[a] = -1;
+    prev[b] = -1;
+}
+
+// Write the walk found by bfs (parent[]) into the flow.
+// Removals go first: after walking a path backward, the walk leaves that
+// room by a new tunnel, and a removal done afterwards would erase it.
 static void augment(int* parent, int src, int sink, int* prev, int* next, int* direct)
 {
-    // first pass: cancels
     for (int s = stateOf(sink, IN); parent[s] != STATE_START; s = parent[s])
     {
-        int a = roomOf(parent[s]);
-        int b = roomOf(s);
-
-        if (a == b || sideOf(parent[s]) == OUT) continue;
-        if (next[b] == a) next[b] = -1;
-        if (prev[a] == b) prev[a] = -1;
+        // a cancel step from room x back to room y undoes the tunnel y -> x
+        if (isCancelStep(parent[s], s)) removeTunnel(roomOf(s), roomOf(parent[s]), prev, next);
     }
-    // second pass: new flow
     for (int s = stateOf(sink, IN); parent[s] != STATE_START; s = parent[s])
     {
-        int a = roomOf(parent[s]);
-        int b = roomOf(s);
-
-        if (a == b || sideOf(parent[s]) == IN) continue;
-        if (a != src) next[a] = b;
-        if (b != sink) prev[b] = a;
-        if (a == src && b == sink) *direct = 1;
+        if (isForwardStep(parent[s], s))
+            addTunnel(roomOf(parent[s]), roomOf(s), src, sink, prev, next, direct);
     }
 }
 

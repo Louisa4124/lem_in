@@ -47,13 +47,23 @@ void ALprint(adjlist* a)
     }
 }
 
+// true if `adjacent` is already in the row of node_id
+static bool ALhas(adjlist* a, int node_id, int adjacent)
+{
+    int i = 1;
+    int v;
+
+    while ((v = ALnext(a, node_id, &i)) != -1)
+        if (v == adjacent) return true;
+    return false;
+}
+
 bool ALadd(adjlist* a, int node_id, int adjacent)
 {
     int p;
 
     if (node_id >= a->n) return false;
-    // TODO: remove duplicate
-    // if (isIn()) return false;
+    if (ALhas(a, node_id, adjacent)) return false;
 
     p = a->nodes[node_id * a->n];
 

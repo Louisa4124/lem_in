@@ -5,8 +5,6 @@
 #include <stdbool.h>
 #include <unistd.h>
 
-// WARNING: infinite loop if src has a direct path to sink
-
 typedef struct
 {
     int V;            // number of vertices
@@ -83,10 +81,41 @@ map ex_3 = {
 }
 };
 
-int g_ants = 3;
-int g_ends = 0;
+/*
+Max flow is not always the best: the short path 0-1-2-5 (3 tunnels) uses a
+room of each of the two disjoint paths of the max flow, 0-6-7-2-5 (4 tunnels)
+and 0-1-3-4-8-5 (5 tunnels).
+1 ant: 3 turns vs 4, 2 ants: 4 vs 5, 3-4 ants: equal, 5 ants: 7 vs 6.
 
-bool pathFinder(adjlist* adj, int V, int src, int sink, t_list** paths);
+  [0]---[6]---[7]
+   |           |
+  [1]---------[2]
+   |           |
+  [3]-[4]-[8]-[5]
+*/
+
+map ex_4 = {
+.V = 9,
+.E = 10,
+.src = 0,
+.sink = 5,
+.links = {
+    { 0, 1 },
+    { 1, 2 },
+    { 2, 5 },
+    { 1, 3 },
+    { 3, 4 },
+    { 4, 8 },
+    { 8, 5 },
+    { 0, 6 },
+    { 6, 7 },
+    { 7, 2 },
+}
+};
+
+int g_ants = 3;
+
+bool pathFinder(adjlist* adj, int V, int src, int sink, int ants, t_list** paths);
 void pathRunner(t_list* paths, int ants);
 
 int main(void)
@@ -107,7 +136,7 @@ int main(void)
     printf("adjacency list:\n");
     ALprint(adj);
 
-    int r = pathFinder(adj, current->V, current->src, current->sink, &paths);
+    int r = pathFinder(adj, current->V, current->src, current->sink, g_ants, &paths);
 
     if (!r)
     {

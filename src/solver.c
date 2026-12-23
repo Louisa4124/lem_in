@@ -35,7 +35,7 @@ static void augment(int* parent, int src, int sink, int* prev, int* next, int* d
     }
 }
 
-// keep the current ordering rule: shorter than the head goes first
+// insert p in the list, kept sorted by increasing length
 static bool addPath(t_list** paths, path* p)
 {
     t_list* n;
@@ -47,8 +47,9 @@ static bool addPath(t_list** paths, path* p)
         Pfree(p);
         return false;
     }
-    if (*paths == NULL || ((path*) (*paths)->content)->len > p->len) ft_lstadd_front(paths, n);
-    else ft_lstadd_back(paths, n);
+    while (*paths && ((path*) (*paths)->content)->len <= p->len) paths = &(*paths)->next;
+    n->next = *paths;
+    *paths  = n;
     return true;
 }
 
@@ -68,19 +69,90 @@ static path* buildPath(int src, int sink, int first, int* next)
     return p;
 }
 
-// Find a maximum set of paths from src to sink sharing no room (except src
-// and sink), by repeated augmenting path search (Edmonds-Karp, vertex
-// capacity 1).
-// prev[v]/next[v]: neighbours of room v on its current path, -1 if v is free.
-bool pathFinder(adjlist* adj, int V, int src, int sink, t_list** paths)
+// Build the list of disjoint paths described by the current flow
+// (prev/next/direct), sorted by increasing length. On allocation failure the
+// list is cleared and false is returned.
+static bool
+collectPaths(adjlist* adj, int src, int sink, int* next, int* prev, int direct, t_list** paths)
 {
-    int* prev   = malloc(V * sizeof(int));      // walk backward, cancel move
-    int* next   = malloc(V * sizeof(int));      // walk forward, move
-    int* parent = malloc(2 * V * sizeof(int));
-    int  direct = 0;   // direct tunnel src-sink used, updated by augment
-    int  i      = 1;
+    int  i  = 1;
+    bool ok = true;
     int  w;
 
+    *paths = NULL;
+    // every neighbour of src whose prev is src starts a path
+    while (ok && (w = ALnext(adj, src, &i)) != -1)
+    {
+        if (w != sink && prev[w] == src) ok = addPath(paths, buildPath(src, sink, w, next));
+    }
+    if (ok && direct)
+    {
+        path* p = Pnew(2);
+
+        if (p)
+        {
+            p->nodes[0] = src;
+            p->nodes[1] = sink;
+        }
+        ok = addPath(paths, p);
+    }
+    if (!ok) ft_lstclear(paths, VVCAST Pfree);
+    return ok;
+}
+
+// Number of turns needed to bring `ants` ants to the sink using the disjoint
+// paths of `paths` (sorted by increasing length).
+//
+// With the j shortest paths, of lengths L1 <= ... <= Lj (in tunnels), a path
+// i can deliver T - Li + 1 ants in T turns, so T is the smallest value with
+//   sum(T - Li + 1) >= ants   <=>   T = ceil((ants + sum(Li)) / j) - 1
+// which is only meaningful while T >= Lj (the j-th path delivers at least one
+// ant); once that fails, longer paths cannot help either. The result is the
+// best T over j.
+// A direct src-sink tunnel has no room to wait for: every ant crosses it in
+// the same turn.
+int pathsTurns(t_list* paths, int ants)
+{
+    int best = -1;
+    int sum  = 0;
+    int j    = 0;
+
+    if (ants <= 0) return 0;
+    for (; paths; paths = paths->next)
+    {
+        int L = ((path*) paths->content)->len - 1;
+        int t;
+
+        if (L == 1) return 1;
+        sum += L;
+        j++;
+        t = (ants + sum + j - 1) / j - 1;
+        if (t < L) break;
+        if (best == -1 || t < best) best = t;
+    }
+    return best;
+}
+
+// Find the set of paths from src to sink sharing no room (except src and
+// sink) that brings `ants` ants to the sink in the fewest turns.
+//
+// Augmenting paths are searched repeatedly (Edmonds-Karp, vertex capacity 1).
+// After each augmentation the flow describes one more disjoint path; that set
+// is scored with pathsTurns and the best one is kept (the first one on ties,
+// i.e. the one with fewer paths). Every augmentation is evaluated up to the
+// max flow: the turn count is not guaranteed to be monotonic in the number
+// of paths, so there is no early stop.
+// prev[v]/next[v]: neighbours of room v on its current path, -1 if v is free.
+bool pathFinder(adjlist* adj, int V, int src, int sink, int ants, t_list** paths)
+{
+    int*    prev      = malloc(V * sizeof(int));
+    int*    next      = malloc(V * sizeof(int));
+    int*    parent    = malloc(2 * V * sizeof(int));
+    int     direct    = 0;   // direct tunnel src-sink used
+    int     bestTurns = -1;
+    t_list* set;
+
+    *paths = NULL;
     if (!prev || !next || !parent)
     {
         free(prev);
@@ -92,24 +164,23 @@ bool pathFinder(adjlist* adj, int V, int src, int sink, t_list** paths)
 
     while (bfs(adj, V, src, sink, prev, next, direct, parent))
     {
+        int turns;
+
         printWalk(parent, sink);
         augment(parent, src, sink, prev, next, &direct);
-    }
-
-    // every neighbour of src whose prev is src starts a path
-    while ((w = ALnext(adj, src, &i)) != -1)
-    {
-        if (w != sink && prev[w] == src) addPath(paths, buildPath(src, sink, w, next));
-    }
-    if (direct)
-    {
-        path* p = Pnew(2);
-        if (p)
+        if (!collectPaths(adj, src, sink, next, prev, direct, &set))
         {
-            p->nodes[0] = src;
-            p->nodes[1] = sink;
+            ft_lstclear(paths, VVCAST Pfree);
+            break;
         }
-        addPath(paths, p);
+        turns = pathsTurns(set, ants);
+        if (*paths == NULL || turns < bestTurns)
+        {
+            ft_lstclear(paths, VVCAST Pfree);
+            *paths    = set;
+            bestTurns = turns;
+        }
+        else ft_lstclear(&set, VVCAST Pfree);
     }
 
     free(prev);
@@ -118,77 +189,86 @@ bool pathFinder(adjlist* adj, int V, int src, int sink, t_list** paths)
     return (*paths != NULL);
 }
 
-extern int g_ants;
-extern int g_ends;
-
-// move all ants starting from end
-void advance(path* p)
+// Number of ants to send on each path so that everything is done in `turns`
+// turns: paths are filled from the shortest, each one up to the number of
+// ants it can deliver in time (turns - L + 1). The shortest path always gets
+// its full share, so the last turn is exactly `turns`.
+static int* quotas(t_list* paths, int ants, int turns)
 {
-    int ant;
+    int* q = malloc((ft_lstsize(paths) + 1) * sizeof(int));
 
-    for (int i = p->len - 1; i > 0; i--)
+    if (!q) return NULL;
+    for (int k = 0; paths; paths = paths->next, k++)
     {
-        ant = p->nodes[i + p->len];
-        if (ant)
-        {
-            // print ant movement
-            printf("L%d-%d ", ant, p->nodes[i + 1]);
-            // mark room as empty
-            p->nodes[i + p->len] = 0;
+        int L = ((path*) paths->content)->len - 1;
 
-            // if next room is not sink, mark it occupied by ant
-            if (i != p->len - 2) { p->nodes[i + 1 + p->len] = ant; }
-            // else, increase ends counter
-            else g_ends++;
-        }
+        // direct tunnel: no room in between, no limit per turn
+        if (L == 1) q[k] = ants;
+        else if (turns - L + 1 <= 0) q[k] = 0;
+        else if (turns - L + 1 < ants) q[k] = turns - L + 1;
+        else q[k] = ants;
+        ants -= q[k];
     }
+    return q;
 }
 
-void dispatchAnts(path* p)
+// move every ant of the path one room forward, starting from the end
+// returns the number of ants that reached the sink
+static int advance(path* p)
 {
-    static int ant_id = 1;
+    int ends = 0;
 
-    // no more ants to dispath
-    if (ant_id > g_ants) return;
+    for (int i = p->len - 2; i > 0; i--)
+    {
+        int ant = p->nodes[i + p->len];
 
-    // compute if wait for another path or not
-    // if (p->len - 2)
+        if (!ant) continue;
+        printf("L%d-%d ", ant, p->nodes[i + 1]);
+        p->nodes[i + p->len] = 0;
+        if (i + 1 == p->len - 1) ends++;
+        else p->nodes[i + 1 + p->len] = ant;
+    }
+    return ends;
+}
 
-    // print ant movement
-    printf("L%d-%d ", ant_id, p->nodes[1]);
-    // mark first room as occupied by ant
-    p->nodes[p->len + 1] = ant_id;
-    ant_id++;
+// send the next ant(s) on the path if it still has some to receive
+// returns the number of ants that reached the sink (direct tunnel only)
+static int dispatchAnts(path* p, int* quota, int* ant_id)
+{
+    int ends = 0;
+
+    if (p->len == 2)
+    {
+        for (; *quota > 0; (*quota)--, ends++) printf("L%d-%d ", (*ant_id)++, p->nodes[1]);
+        return ends;
+    }
+    if (*quota <= 0) return 0;
+    printf("L%d-%d ", *ant_id, p->nodes[1]);
+    p->nodes[p->len + 1] = (*ant_id)++;
+    (*quota)--;
+    return 0;
 }
 
 void pathRunner(t_list* paths, int ants)
 {
-    printf("\nants: %d\n\n", ants);
-    ft_lstiter(paths, VVCAST dispatchAnts);
-    printf("\n");
+    int  turns  = pathsTurns(paths, ants);
+    int* quota  = quotas(paths, ants, turns);
+    int  ant_id = 1;
+    int  ends   = 0;
 
-    while (g_ends < g_ants)
+    printf("\nants: %d\nturns: %d\n\n", ants, turns);
+    if (!quota) return;
+    while (ends < ants)
     {
-        ft_lstiter(paths, VVCAST advance);
-        ft_lstiter(paths, VVCAST dispatchAnts);
+        int k = 0;
+
+        for (t_list* l = paths; l; l = l->next, k++)
+        {
+            ends += advance(l->content);
+            ends += dispatchAnts(l->content, &quota[k], &ant_id);
+        }
         printf("\n");
     }
-
     printf("\n");
+    free(quota);
 }
-
-// list of list
-//
-//
-// residual capac grpah
-// graph*     g   = Gnew(V + 1);
-
-// for (int i = 0; i < V + 1; i++)
-// {
-// int u = edges[i][0];
-// int v = edges[i][1];
-// printf("(%d-%d) ", u, v);
-// *Gat(g, u, v) = 1;
-// }
-// printf("\n");
-// Gprint(g);
